@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - name: Format
+        run: terraform fmt -check -recursive terraform
+      - name: Validate dev environment
+        working-directory: terraform/environments/dev
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+  dbt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "dbt-snowflake>=1.9"
+      - name: Parse (no warehouse connection needed)
+        working-directory: dbt
+        env:
+          SNOWFLAKE_ACCOUNT: ci_placeholder
+          SNOWFLAKE_USER: ci_placeholder
+        run: |
+          mkdir -p ~/.dbt && cp profiles.yml.example ~/.dbt/profiles.yml
+          dbt parse
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check scripts
+      - name: Sample generator dry run
+        run: python scripts/produce_sample_events.py --dry-run --orders 5 > /dev/null

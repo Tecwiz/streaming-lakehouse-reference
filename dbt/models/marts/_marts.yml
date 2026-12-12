@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: Current state of each order, derived from the event stream.
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_id
+      - name: current_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['CREATED', 'PAID', 'SHIPPED', 'CANCELLED']
+
+  - name: dim_customer
+    description: Customers seen on order events. Apply the MASK_EMAIL policy (snowflake/05) to customer_email.
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]

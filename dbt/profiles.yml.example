@@ -1,0 +1,14 @@
+# Copy to ~/.dbt/profiles.yml. Credentials come from environment variables.
+streaming_lakehouse:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      authenticator: externalbrowser   # or key-pair auth for CI
+      role: LAKEHOUSE_TRANSFORMER
+      warehouse: LAKEHOUSE_WH
+      database: LAKEHOUSE
+      schema: dbt
+      threads: 4

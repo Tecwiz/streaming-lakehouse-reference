@@ -1,0 +1,91 @@
+# Streaming Lakehouse Reference: Kafka to Snowflake through Confluent Tableflow and Apache Iceberg
+
+A reference pattern for publishing Kafka topics as Apache Iceberg tables that Snowflake reads in place, then modelling them with dbt. No copy jobs, no bespoke connectors per topic, and one short block of configuration per data product.
+
+```
+Kafka topic ──► Confluent Tableflow ──► Iceberg tables on Amazon S3 ──► AWS Glue Data Catalog
+                                                                              │
+                                     Snowflake (read-only landing layer) ◄────┘
+                                              │
+                                   dbt: staging ──► marts (Kimball)
+```
+
+> Status: reference design and code. It is written to be deployed into your own sandbox accounts. Run `terraform plan` and review it before applying anything. Nothing here is tied to any employer or client; all names are examples.
+
+## Why this pattern
+
+| Need | How the pattern meets it |
+|---|---|
+| Streaming data available for analytics without building pipelines per topic | Tableflow materialises each enabled topic as an Iceberg table automatically |
+| One copy of the data | Snowflake reads the Iceberg files in place through an external volume |
+| Producers own their data, consumers can't break it | Landing layer is read-only in Snowflake; Tableflow is the only writer |
+| Self-service onboarding | A product team adds one entry to `products.yaml`; Terraform does the rest |
+| Safe schema change | Schema Registry `FULL` compatibility on every published topic, with a recovery runbook for suspended tables |
+| Governed access | Least-privilege IAM roles per integration, SSE-KMS encryption, Snowflake roles split by loading, transformation and read |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Confluent Cloud
+    T[Kafka topics] --> TF[Tableflow]
+    SR[Schema Registry<br/>FULL compatibility] -.-> TF
+  end
+  subgraph AWS
+    S3[(S3 bucket<br/>SSE-KMS)]
+    G[Glue Data Catalog<br/>one database per cluster]
+  end
+  subgraph Snowflake
+    EV[External volume<br/>read-only] --> L[LANDING<br/>Iceberg tables]
+    CI[Catalog integration<br/>AWS Glue] --> L
+    L --> STG[STAGING<br/>dbt incremental]
+    STG --> M[MARTS<br/>dbt dimensional]
+  end
+  TF -- writes Parquet + Iceberg metadata --> S3
+  TF -- publishes table metadata --> G
+  S3 --> EV
+  G --> CI
+```
+
+Detailed decisions are in [docs/adr](docs/adr):
+
+1. [Tableflow instead of a sink connector](docs/adr/0001-tableflow-over-sink-connector.md)
+2. [AWS Glue as the shared Iceberg catalog](docs/adr/0002-glue-as-shared-catalog.md)
+3. [Read-only landing layer, transformations in Snowflake](docs/adr/0003-read-only-landing-layer.md)
+4. [FULL schema compatibility on published topics](docs/adr/0004-full-schema-compatibility.md)
+5. [Manifest-driven onboarding](docs/adr/0005-manifest-driven-onboarding.md)
+
+## Repository layout
+
+| Path | What it contains |
+|---|---|
+| `terraform/modules/shared_environment` | One-off per environment: S3 bucket, KMS key, Glue database, IAM roles, Confluent provider and catalog integrations |
+| `terraform/modules/tableflow_topic` | Switches Tableflow on for one topic |
+| `terraform/environments/dev` | Wires the modules together and reads `products.yaml` |
+| `snowflake/` | Ordered SQL: roles, external volume, catalog integration, databases, Iceberg tables, grants |
+| `dbt/` | Sources with freshness checks, incremental staging that de-duplicates on key and offset, dimensional marts, tests |
+| `scripts/produce_sample_events.py` | Generates realistic sample order events for a test topic |
+| `docs/runbooks` | Set-up order, suspended-table recovery, teardown |
+| `.kiro/steering`, `CLAUDE.md` | Rules used when building this with agentic AI tools |
+
+## Getting started
+
+Prerequisites: a Confluent Cloud environment with a Kafka cluster in the same AWS region as your bucket, an AWS sandbox account, a Snowflake account, Terraform 1.6+, Python 3.11+ and dbt-snowflake 1.9+.
+
+1. **Create the topic and sample data.** Create a topic such as `orders.events.v1` with a schema in Schema Registry, set its compatibility to `FULL`, then run `python scripts/produce_sample_events.py --help`.
+2. **Deploy the shared environment.** Copy `terraform/environments/dev/terraform.tfvars.example` to `terraform.tfvars`, fill it in, then `terraform init && terraform plan`. Review the plan before `terraform apply`.
+3. **Switch on a product.** Add an entry to `terraform/environments/dev/products.yaml` and run plan and apply again.
+4. **Connect Snowflake.** Run the scripts in `snowflake/` in number order. Two of them print values you paste back into Terraform to complete the IAM trust (see [docs/runbooks/setup-order.md](docs/runbooks/setup-order.md)).
+5. **Model the data.** `cd dbt && dbt deps && dbt build`.
+
+Full order of operations, including the two IAM trust hand-offs, is in [docs/runbooks/setup-order.md](docs/runbooks/setup-order.md).
+
+## Cost notes
+
+Tableflow is charged per topic-hour plus data processed, Snowflake charges warehouse time for queries and dbt runs, and S3 charges storage and requests. Use a small test topic, an X-Small warehouse with auto-suspend, and the teardown runbook when you finish.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
+
+Author: Kevin Brennan

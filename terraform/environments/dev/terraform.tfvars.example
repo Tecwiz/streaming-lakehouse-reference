@@ -1,0 +1,8 @@
+aws_region               = "eu-west-2"
+confluent_environment_id = "env-xxxxxx"
+kafka_cluster_id         = "lkc-xxxxxx"
+glue_database_name       = "lakehouse_dev"
+
+# Second apply only, after running snowflake/02 and snowflake/03:
+# snowflake_iam_user_arn = "arn:aws:iam::123456789012:user/xxxx"
+# snowflake_external_ids = ["ABC12345_SFCRole=...", "ABC12345_SFCRole=..."]

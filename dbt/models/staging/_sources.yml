@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: landing
+    description: Iceberg tables written by Confluent Tableflow. Read-only.
+    database: LAKEHOUSE
+    schema: LANDING
+    tables:
+      - name: orders_events_v1
+        identifier: ORDERS_EVENTS_V1
+        description: One row per order event, as published from Kafka topic orders.events.v1.
+        config:
+          loaded_at_field: "to_timestamp_tz(event_time)"
+          freshness:
+            warn_after: {count: 1, period: hour}
+            error_after: {count: 6, period: hour}

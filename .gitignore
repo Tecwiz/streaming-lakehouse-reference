@@ -1,0 +1,14 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+crash.log
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+__pycache__/
+.venv/
+.env
+.DS_Store

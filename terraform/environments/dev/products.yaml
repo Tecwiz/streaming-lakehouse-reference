@@ -1,0 +1,6 @@
+# One entry per data product to publish as an Iceberg table.
+# A product team's onboarding change is one entry here, reviewed in a pull request.
+products:
+  - name: orders
+    topic: orders.events.v1
+    error_mode: SUSPEND

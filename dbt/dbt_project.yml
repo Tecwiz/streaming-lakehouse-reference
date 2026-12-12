@@ -1,0 +1,29 @@
+name: streaming_lakehouse
+version: "1.0.0"
+config-version: 2
+profile: streaming_lakehouse
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Tableflow adds Kafka metadata columns alongside the payload. Their names depend on the
+  # table's metadata column naming scheme: run DESC ICEBERG TABLE (snowflake/04) and set these.
+  kafka_partition_column: '"$$partition"'
+  kafka_offset_column: '"$$offset"'
+  kafka_timestamp_column: '"$$timestamp"'
+  # How far back each incremental run re-reads, to catch late-arriving events.
+  lookback_hours: 6
+
+models:
+  streaming_lakehouse:
+    staging:
+      +schema: staging
+      +materialized: incremental
+      +on_schema_change: append_new_columns
+    marts:
+      +schema: marts
+      +materialized: table
