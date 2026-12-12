@@ -43,6 +43,12 @@ variable "snowflake_external_ids" {
   default     = []
 }
 
+variable "access_log_bucket" {
+  description = "Existing bucket for S3 server access logs. Null switches logging off (sandboxes)."
+  type        = string
+  default     = null
+}
+
 variable "force_destroy_bucket" {
   description = "Allow terraform destroy to delete a non-empty bucket. Only for throwaway sandboxes."
   type        = bool

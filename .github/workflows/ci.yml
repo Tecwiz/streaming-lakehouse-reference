@@ -46,7 +46,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "ruff==0.17.7"
-      - run: ruff check scripts
+      - run: pip install "ruff==0.17.7" "pytest>=8" "jsonschema>=4.20"
+      - run: ruff check scripts tests
+      - name: Unit tests
+        run: pytest -q tests
       - name: Sample generator dry run
         run: python scripts/produce_sample_events.py --dry-run --orders 5 > /dev/null
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "checkov==3.4.14"
+      - name: Checkov scan of Terraform (exceptions are explained in docs/adr/0006)
+        run: checkov -d terraform --framework terraform --compact --quiet

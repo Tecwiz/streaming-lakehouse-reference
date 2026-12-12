@@ -54,6 +54,7 @@ Detailed decisions are in [docs/adr](docs/adr):
 3. [Read-only landing layer, transformations in Snowflake](docs/adr/0003-read-only-landing-layer.md)
 4. [FULL schema compatibility on published topics](docs/adr/0004-full-schema-compatibility.md)
 5. [Manifest-driven onboarding](docs/adr/0005-manifest-driven-onboarding.md)
+6. [How the Iceberg bucket is protected](docs/adr/0006-bucket-protection.md)
 
 ## Repository layout
 
@@ -65,6 +66,7 @@ Detailed decisions are in [docs/adr](docs/adr):
 | `snowflake/` | Ordered SQL: roles, external volume, catalog integration, databases, Iceberg tables, grants |
 | `dbt/` | Sources with freshness checks, incremental staging that de-duplicates on key and offset, dimensional marts, tests |
 | `scripts/produce_sample_events.py` | Generates realistic sample order events for a test topic |
+| `tests/` | Unit tests for the generator, including validation against the registered schema |
 | `docs/runbooks` | Set-up order, suspended-table recovery, teardown |
 | `.kiro/steering`, `CLAUDE.md` | Rules used when building this with agentic AI tools |
 
@@ -79,6 +81,19 @@ Prerequisites: a Confluent Cloud environment with a Kafka cluster in the same AW
 5. **Model the data.** `cd dbt && dbt deps && dbt build`.
 
 Full order of operations, including the two IAM trust hand-offs, is in [docs/runbooks/setup-order.md](docs/runbooks/setup-order.md).
+
+## Quality checks
+
+Every push runs these in GitHub Actions, and `make check` runs them locally (`pip install -r requirements-dev.txt`):
+
+| Check | What it covers |
+|---|---|
+| `terraform fmt` and `terraform validate` | Terraform formatting and validity against the providers |
+| Checkov | Security scan of the Terraform. Exceptions are recorded next to each resource and explained in ADR 0006 |
+| `dbt parse` | dbt project structure, references and tests, with no warehouse connection |
+| ruff and pytest | Python lint and unit tests for the sample generator |
+
+None of these deploy anything. The pattern has not yet been run end to end against live accounts, so treat it as a tested design rather than a proven deployment.
 
 ## Cost notes
 

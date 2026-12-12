@@ -18,10 +18,30 @@ locals {
 
 # ---------------------------------------------------------------- encryption and storage
 
+# The key policy gives the account control of the key and leaves use of it to IAM policies,
+# so only the Confluent and Snowflake roles below (which are granted kms actions) can use it.
+data "aws_iam_policy_document" "kms" {
+  # In a key policy, Resource "*" means this key only, and account-root kms:* is the AWS default
+  # that hands control to IAM. These generic IAM checks do not apply to key policies.
+  #checkov:skip=CKV_AWS_111:Key policy; resource is the key itself
+  #checkov:skip=CKV_AWS_356:Key policy; "*" means this key only
+  #checkov:skip=CKV_AWS_109:Key policy; delegates to IAM, the AWS default
+  statement {
+    sid       = "AccountAdministersKeyThroughIam"
+    actions   = ["kms:*"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${local.partition}:iam::${local.account_id}:root"]
+    }
+  }
+}
+
 resource "aws_kms_key" "iceberg" {
   description             = "Encrypts Iceberg data written by Tableflow (${var.name_prefix})"
   enable_key_rotation     = true
   deletion_window_in_days = 30
+  policy                  = data.aws_iam_policy_document.kms.json
   tags                    = var.tags
 }
 
@@ -31,9 +51,33 @@ resource "aws_kms_alias" "iceberg" {
 }
 
 resource "aws_s3_bucket" "iceberg" {
+  # Decisions behind these skips are in docs/adr/0006-bucket-protection.md.
+  #checkov:skip=CKV_AWS_21:Iceberg keeps its own snapshots; S3 versioning would retain every file Tableflow compacts away (ADR 0006)
+  #checkov:skip=CKV_AWS_144:Tables are derived from Kafka; recovery is by rematerialising within topic retention, not replication (ADR 0006)
+  #checkov:skip=CKV2_AWS_62:No consumer needs S3 events; Snowflake refreshes through the catalog (ADR 0006)
+  #checkov:skip=CKV_AWS_18:Access logging is optional through var.access_log_bucket; the log bucket is organisation-owned (ADR 0006)
   bucket        = local.bucket_name
   force_destroy = var.force_destroy_bucket
   tags          = var.tags
+}
+
+resource "aws_s3_bucket_logging" "iceberg" {
+  count         = var.access_log_bucket == null ? 0 : 1
+  bucket        = aws_s3_bucket.iceberg.id
+  target_bucket = var.access_log_bucket
+  target_prefix = "s3-access/${local.bucket_name}/"
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "iceberg" {
+  bucket = aws_s3_bucket.iceberg.id
+  rule {
+    id     = "abort-incomplete-uploads"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
 }
 
 resource "aws_s3_bucket_ownership_controls" "iceberg" {

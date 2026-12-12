@@ -1,0 +1,63 @@
+"""Tests for the sample event generator. They run without Kafka or any network access."""
+
+import importlib.util
+import json
+from datetime import datetime
+from pathlib import Path
+
+import jsonschema
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMA = json.loads((ROOT / "schemas" / "order_event.schema.json").read_text())
+
+spec = importlib.util.spec_from_file_location("producer", ROOT / "scripts" / "produce_sample_events.py")
+producer = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(producer)
+
+
+@pytest.fixture(scope="module")
+def events():
+    return producer.build_events(order_count=200, duplicate_rate=0.05, seed=7)
+
+
+def test_every_event_matches_the_registered_schema(events):
+    validator = jsonschema.Draft7Validator(SCHEMA)
+    for event in events:
+        validator.validate(event)
+
+
+def test_events_are_in_event_time_order(events):
+    times = [datetime.fromisoformat(e["event_time"]) for e in events]
+    assert times == sorted(times)
+
+
+def test_each_order_follows_a_valid_lifecycle(events):
+    by_order = {}
+    for event in events:
+        by_order.setdefault(event["order_id"], []).append(event["event_type"])
+    allowed = (["CREATED", "PAID", "SHIPPED"], ["CREATED", "CANCELLED"])
+    for types in by_order.values():
+        unique_in_order = list(dict.fromkeys(types))
+        assert unique_in_order in allowed
+
+
+def test_duplicates_repeat_the_same_event_id(events):
+    ids = [e["event_id"] for e in events]
+    duplicated = {i for i in ids if ids.count(i) > 1}
+    assert duplicated, "expected some deliberate duplicates for the dbt de-duplication to remove"
+    for event_id in duplicated:
+        copies = [e for e in events if e["event_id"] == event_id]
+        assert all(c == copies[0] for c in copies)
+
+
+def test_same_seed_gives_the_same_events():
+    first = producer.build_events(order_count=20, duplicate_rate=0.1, seed=1)
+    second = producer.build_events(order_count=20, duplicate_rate=0.1, seed=1)
+    assert first == second
+
+
+def test_no_duplicates_when_rate_is_zero():
+    events = producer.build_events(order_count=50, duplicate_rate=0.0, seed=3)
+    ids = [e["event_id"] for e in events]
+    assert len(ids) == len(set(ids))

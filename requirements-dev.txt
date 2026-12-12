@@ -1,0 +1,5 @@
+dbt-snowflake>=1.9
+ruff==0.17.7
+pytest>=8
+jsonschema>=4.20
+checkov==3.4.14
