@@ -21,7 +21,7 @@ import os
 import random
 import sys
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "order_event.schema.json"
@@ -32,7 +32,7 @@ CHANNELS = ["web", "app", "store", None]
 def build_events(order_count: int, duplicate_rate: float, seed: int) -> list[dict]:
     """Return a list of order events in event-time order."""
     rng = random.Random(seed)
-    start = datetime.now(timezone.utc) - timedelta(days=1)
+    start = datetime.now(UTC) - timedelta(days=1)
     events: list[dict] = []
     for _ in range(order_count):
         order_id = f"ORD-{uuid.UUID(int=rng.getrandbits(128)).hex[:10].upper()}"
