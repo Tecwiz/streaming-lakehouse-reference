@@ -29,10 +29,13 @@ CURRENCIES = ["GBP", "EUR", "USD"]
 CHANNELS = ["web", "app", "store", None]
 
 
-def build_events(order_count: int, duplicate_rate: float, seed: int) -> list[dict]:
-    """Return a list of order events in event-time order."""
+def build_events(
+    order_count: int, duplicate_rate: float, seed: int, start: datetime | None = None
+) -> list[dict]:
+    """Return a list of order events in event-time order, starting from `start` (default: 24 hours ago)."""
     rng = random.Random(seed)
-    start = datetime.now(UTC) - timedelta(days=1)
+    if start is None:
+        start = datetime.now(UTC) - timedelta(days=1)
     events: list[dict] = []
     for _ in range(order_count):
         order_id = f"ORD-{uuid.UUID(int=rng.getrandbits(128)).hex[:10].upper()}"

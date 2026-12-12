@@ -2,7 +2,7 @@
 
 import importlib.util
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import jsonschema
@@ -51,9 +51,10 @@ def test_duplicates_repeat_the_same_event_id(events):
         assert all(c == copies[0] for c in copies)
 
 
-def test_same_seed_gives_the_same_events():
-    first = producer.build_events(order_count=20, duplicate_rate=0.1, seed=1)
-    second = producer.build_events(order_count=20, duplicate_rate=0.1, seed=1)
+def test_same_seed_and_start_give_the_same_events():
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    first = producer.build_events(order_count=20, duplicate_rate=0.1, seed=1, start=start)
+    second = producer.build_events(order_count=20, duplicate_rate=0.1, seed=1, start=start)
     assert first == second
 
 
