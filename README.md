@@ -82,6 +82,8 @@ Prerequisites: a Confluent Cloud environment with a Kafka cluster in the same AW
 
 Full order of operations, including the two IAM trust hand-offs, is in [docs/runbooks/setup-order.md](docs/runbooks/setup-order.md).
 
+To try the whole flow in a personal sandbox on free trials, follow [docs/runbooks/sandbox-trial.md](docs/runbooks/sandbox-trial.md).
+
 ## Quality checks
 
 Every push runs these in GitHub Actions, and `make check` runs them locally (`pip install -r requirements-dev.txt`):
