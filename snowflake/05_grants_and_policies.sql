@@ -22,5 +22,6 @@ CREATE MASKING POLICY IF NOT EXISTS LAKEHOUSE.MARTS.MASK_EMAIL AS (val STRING) R
     ELSE REGEXP_REPLACE(val, '^[^@]+', '****')
   END;
 
--- Applied after dbt has built the mart:
--- ALTER TABLE LAKEHOUSE.MARTS.DIM_CUSTOMER MODIFY COLUMN CUSTOMER_EMAIL SET MASKING POLICY LAKEHOUSE.MARTS.MASK_EMAIL;
+-- Masking policies need Enterprise Edition or higher.
+-- dbt applies this policy to DIM_CUSTOMER.CUSTOMER_EMAIL in a post-hook on every build, because
+-- each build replaces the table and a policy set by hand would be lost (docs/adr/0008).

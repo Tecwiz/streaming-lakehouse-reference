@@ -55,6 +55,8 @@ Detailed decisions are in [docs/adr](docs/adr):
 4. [FULL schema compatibility on published topics](docs/adr/0004-full-schema-compatibility.md)
 5. [Manifest-driven onboarding](docs/adr/0005-manifest-driven-onboarding.md)
 6. [How the Iceberg bucket is protected](docs/adr/0006-bucket-protection.md)
+7. [Key-pair authentication for Snowflake CLI, dbt and the verify script](docs/adr/0007-key-pair-authentication-for-tools.md)
+8. [Prove the pattern in a throwaway trial with scripted checks](docs/adr/0008-prove-the-pattern-in-a-throwaway-trial.md)
 
 ## Repository layout
 
@@ -65,24 +67,27 @@ Detailed decisions are in [docs/adr](docs/adr):
 | `terraform/environments/dev` | Wires the modules together and reads `products.yaml` |
 | `snowflake/` | Ordered SQL: roles, external volume, catalog integration, databases, Iceberg tables, grants |
 | `dbt/` | Sources with freshness checks, incremental staging that de-duplicates on key and offset, dimensional marts, tests |
-| `scripts/produce_sample_events.py` | Generates realistic sample order events for a test topic |
-| `tests/` | Unit tests for the generator, including validation against the registered schema |
+| `scripts/produce_sample_events.py` | Generates realistic sample order events for a test topic, and the counts they should produce |
+| `scripts/verify_snowflake.py` | Checks a live deployment against those counts and the governance rules |
+| `scripts/snowflake_trust_tfvars.py` | Passes Snowflake's IAM user and external IDs to the second Terraform apply |
+| `tests/` | Unit tests for the generator (including validation against the registered schema) and the real-account scripts |
 | `docs/runbooks` | Set-up order, suspended-table recovery, teardown |
+| `docs/runbook-real-account.md` | Step-by-step run on trial accounts from a Mac, with logging and teardown |
 | `.kiro/steering`, `CLAUDE.md` | Rules used when building this with agentic AI tools |
 
 ## Getting started
 
-Prerequisites: a Confluent Cloud environment with a Kafka cluster in the same AWS region as your bucket, an AWS sandbox account, a Snowflake account, Terraform 1.6+, Python 3.11+ and dbt-snowflake 1.9+.
+Prerequisites: a Confluent Cloud environment with a Kafka cluster in the same AWS region as your bucket, an AWS sandbox account, a Snowflake account (Enterprise Edition for the masking policy), Terraform 1.6+, Python 3.11+, dbt-snowflake 1.9+ and Snowflake CLI.
 
 1. **Create the topic and sample data.** Create a topic such as `orders.events.v1` with a schema in Schema Registry, set its compatibility to `FULL`, then run `python scripts/produce_sample_events.py --help`.
 2. **Deploy the shared environment.** Copy `terraform/environments/dev/terraform.tfvars.example` to `terraform.tfvars`, fill it in, then `terraform init && terraform plan`. Review the plan before `terraform apply`.
 3. **Switch on a product.** Add an entry to `terraform/environments/dev/products.yaml` and run plan and apply again.
-4. **Connect Snowflake.** Run the scripts in `snowflake/` in number order. Two of them print values you paste back into Terraform to complete the IAM trust (see [docs/runbooks/setup-order.md](docs/runbooks/setup-order.md)).
-5. **Model the data.** `cd dbt && dbt deps && dbt build`.
+4. **Connect Snowflake.** Run the scripts in `snowflake/` in number order with `snow sql -f ... -D name=value` (or replace the placeholders in Snowsight). Two of them print values that go back into Terraform to complete the IAM trust; `scripts/snowflake_trust_tfvars.py` does that (see [docs/runbooks/setup-order.md](docs/runbooks/setup-order.md)).
+5. **Model the data.** `cd dbt && dbt build`. The profile uses key-pair authentication ([ADR 0007](docs/adr/0007-key-pair-authentication-for-tools.md)).
 
 Full order of operations, including the two IAM trust hand-offs, is in [docs/runbooks/setup-order.md](docs/runbooks/setup-order.md).
 
-To try the whole flow in a personal sandbox on free trials, follow [docs/runbooks/sandbox-trial.md](docs/runbooks/sandbox-trial.md).
+To run the whole flow in personal trial accounts, follow [docs/runbook-real-account.md](docs/runbook-real-account.md).
 
 ## Quality checks
 
@@ -95,7 +100,16 @@ Every push runs these in GitHub Actions, and `make check` runs them locally (`pi
 | `dbt parse` | dbt project structure, references and tests, with no warehouse connection |
 | ruff and pytest | Python lint and unit tests for the sample generator |
 
-None of these deploy anything. The pattern has not yet been run end to end against live accounts, so treat it as a tested design rather than a proven deployment.
+None of these deploy anything.
+
+## Status
+
+| Part | Status |
+|---|---|
+| Terraform, dbt project, sample generator, verify and trust scripts | Tested offline in CI |
+| End-to-end run against live Confluent Cloud, AWS and Snowflake trial accounts | **Untested.** The runbook and scripts are ready: [docs/runbook-real-account.md](docs/runbook-real-account.md) |
+
+The real-account run checks itself: `scripts/verify_snowflake.py` compares landing, staging and marts with the counts the sample generator predicts, and proves that the reader role sees masked data and that nobody can write to the landing layer ([ADR 0008](docs/adr/0008-prove-the-pattern-in-a-throwaway-trial.md)). Until that run has passed, treat the pattern as a tested design rather than a proven deployment.
 
 ## Cost notes
 

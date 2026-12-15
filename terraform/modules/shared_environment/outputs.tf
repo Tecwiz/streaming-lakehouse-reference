@@ -32,3 +32,8 @@ output "snowflake_read_role_arn_planned" {
   description = "The ARN the Snowflake role will have, for use in Snowflake before the role exists."
   value       = "arn:${local.partition}:iam::${local.account_id}:role/${var.name_prefix}-snowflake-read"
 }
+
+output "aws_account_id" {
+  description = "AWS account ID that holds the bucket and Glue catalog."
+  value       = local.account_id
+}

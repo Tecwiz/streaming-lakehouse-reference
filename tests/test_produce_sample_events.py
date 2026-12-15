@@ -62,3 +62,23 @@ def test_no_duplicates_when_rate_is_zero():
     events = producer.build_events(order_count=50, duplicate_rate=0.0, seed=3)
     ids = [e["event_id"] for e in events]
     assert len(ids) == len(set(ids))
+
+
+def test_summary_counts_match_the_events(events):
+    summary = producer.summarise(events)
+    ids = [e["event_id"] for e in events]
+    assert summary["total_events"] == len(events)
+    assert summary["unique_events"] == len(set(ids))
+    assert summary["duplicate_events"] == len(ids) - len(set(ids))
+    assert summary["orders"] == 200
+    assert summary["customers"] == len({e["customer_id"] for e in events})
+    cancelled = {e["order_id"] for e in events if e["event_type"] == "CANCELLED"}
+    assert summary["cancelled_orders"] == len(cancelled)
+
+
+def test_summary_does_not_depend_on_start_time():
+    # Re-running the producer later must give the same expected counts (the verify step relies on it).
+    early = producer.build_events(order_count=50, duplicate_rate=0.05, seed=3, start=datetime(2026, 1, 1, tzinfo=UTC))
+    late = producer.build_events(order_count=50, duplicate_rate=0.05, seed=3, start=datetime(2026, 6, 1, tzinfo=UTC))
+    assert producer.summarise(early) == producer.summarise(late)
+    assert {e["event_id"] for e in early} == {e["event_id"] for e in late}

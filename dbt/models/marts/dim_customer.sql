@@ -1,3 +1,9 @@
+{{
+    config(
+        post_hook="alter table {{ this }} modify column customer_email set masking policy lakehouse.marts.mask_email"
+    )
+}}
+
 {#- One row per customer, with the most recent contact details seen on any event. -#}
 
 select

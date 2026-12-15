@@ -5,6 +5,7 @@ check: lint test security fmt dbt-parse
 
 lint:
 	ruff check scripts tests
+	ruff format --check scripts tests
 
 test:
 	pytest -q tests

@@ -12,7 +12,9 @@ Example:
   pip install "confluent-kafka[json,schemaregistry]"
   python scripts/produce_sample_events.py --topic orders.events.v1 --orders 500
   python scripts/produce_sample_events.py --dry-run --orders 3     # print events, send nothing
+  python scripts/produce_sample_events.py --summary --orders 300   # expected counts, used by verify_snowflake.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,9 +31,7 @@ CURRENCIES = ["GBP", "EUR", "USD"]
 CHANNELS = ["web", "app", "store", None]
 
 
-def build_events(
-    order_count: int, duplicate_rate: float, seed: int, start: datetime | None = None
-) -> list[dict]:
+def build_events(order_count: int, duplicate_rate: float, seed: int, start: datetime | None = None) -> list[dict]:
     """Return a list of order events in event-time order, starting from `start` (default: 24 hours ago)."""
     rng = random.Random(seed)
     if start is None:
@@ -55,14 +55,39 @@ def build_events(
             lifecycle = ["CREATED", "CANCELLED"]
         for event_type in lifecycle:
             t += timedelta(minutes=rng.randint(1, 240))
-            events.append({
-                **base,
-                "event_id": str(uuid.UUID(int=rng.getrandbits(128))),
-                "event_type": event_type,
-                "event_time": t.isoformat(timespec="milliseconds"),
-            })
+            events.append(
+                {
+                    **base,
+                    "event_id": str(uuid.UUID(int=rng.getrandbits(128))),
+                    "event_type": event_type,
+                    "event_time": t.isoformat(timespec="milliseconds"),
+                }
+            )
     dupes = [dict(e) for e in events if rng.random() < duplicate_rate]
     return sorted(events + dupes, key=lambda e: e["event_time"])
+
+
+def summarise(events: list[dict]) -> dict:
+    """Counts that the Snowflake landing table, staging model and marts should show for these events.
+
+    Event IDs and order IDs depend only on the seed, so the counts are the same on every run with the
+    same arguments. Re-running the producer adds the same events again with new event times, so
+    landing grows by `total_events` per run while staging and marts stay the same after de-duplication.
+    """
+    unique = {e["event_id"]: e for e in events}
+    latest: dict[str, dict] = {}
+    for event in unique.values():
+        current = latest.get(event["order_id"])
+        if current is None or event["event_time"] > current["event_time"]:
+            latest[event["order_id"]] = event
+    return {
+        "total_events": len(events),
+        "unique_events": len(unique),
+        "duplicate_events": len(events) - len(unique),
+        "orders": len(latest),
+        "cancelled_orders": sum(e["event_type"] == "CANCELLED" for e in latest.values()),
+        "customers": len({e["customer_id"] for e in unique.values()}),
+    }
 
 
 def produce(topic: str, events: list[dict]) -> None:
@@ -77,20 +102,24 @@ def produce(topic: str, events: list[dict]) -> None:
             sys.exit(f"Missing environment variable {name}")
         return value
 
-    sr = SchemaRegistryClient({
-        "url": env("SCHEMA_REGISTRY_URL"),
-        "basic.auth.user.info": f"{env('SR_API_KEY')}:{env('SR_API_SECRET')}",
-    })
-    producer = SerializingProducer({
-        "bootstrap.servers": env("BOOTSTRAP_SERVERS"),
-        "security.protocol": "SASL_SSL",
-        "sasl.mechanisms": "PLAIN",
-        "sasl.username": env("KAFKA_API_KEY"),
-        "sasl.password": env("KAFKA_API_SECRET"),
-        "enable.idempotence": True,
-        "key.serializer": StringSerializer("utf_8"),
-        "value.serializer": JSONSerializer(SCHEMA_PATH.read_text(), sr),
-    })
+    sr = SchemaRegistryClient(
+        {
+            "url": env("SCHEMA_REGISTRY_URL"),
+            "basic.auth.user.info": f"{env('SR_API_KEY')}:{env('SR_API_SECRET')}",
+        }
+    )
+    producer = SerializingProducer(
+        {
+            "bootstrap.servers": env("BOOTSTRAP_SERVERS"),
+            "security.protocol": "SASL_SSL",
+            "sasl.mechanisms": "PLAIN",
+            "sasl.username": env("KAFKA_API_KEY"),
+            "sasl.password": env("KAFKA_API_SECRET"),
+            "enable.idempotence": True,
+            "key.serializer": StringSerializer("utf_8"),
+            "value.serializer": JSONSerializer(SCHEMA_PATH.read_text(), sr),
+        }
+    )
 
     failures = 0
 
@@ -117,9 +146,13 @@ def main() -> None:
     parser.add_argument("--duplicate-rate", type=float, default=0.02, help="share of events sent twice")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--dry-run", action="store_true", help="print events instead of sending")
+    parser.add_argument("--summary", action="store_true", help="print the expected counts as JSON, send nothing")
     args = parser.parse_args()
 
     events = build_events(args.orders, args.duplicate_rate, args.seed)
+    if args.summary:
+        print(json.dumps(summarise(events), indent=2))
+        return
     if args.dry_run:
         for event in events:
             print(json.dumps(event))
