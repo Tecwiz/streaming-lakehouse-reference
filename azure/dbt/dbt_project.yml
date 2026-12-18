@@ -1,0 +1,28 @@
+name: streaming_lakehouse_fabric
+version: "1.0.0"
+config-version: 2
+profile: streaming_lakehouse_fabric
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Lakehouse that Eventstream writes to. dbt reads it from the Warehouse with a three-part name.
+  landing_lakehouse: lakehouse_landing
+  landing_table: orders_events
+  # Columns Eventstream adds next to the payload. Names are case-sensitive in Fabric: confirm them in
+  # Stage 5 of the runbook (verify_fabric.py --describe-landing) and override with --vars if different.
+  enqueued_time_column: EventEnqueuedUtcTime
+  partition_column: PartitionId
+
+models:
+  streaming_lakehouse_fabric:
+    staging:
+      +schema: staging
+      +materialized: table
+    marts:
+      +schema: marts
+      +materialized: table

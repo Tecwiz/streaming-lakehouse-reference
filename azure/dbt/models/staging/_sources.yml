@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: landing
+    description: Delta table written by Fabric Eventstream in the landing lakehouse. Read-only from SQL.
+    database: "{{ var('landing_lakehouse') }}"
+    schema: dbo
+    tables:
+      - name: orders_events
+        identifier: "{{ var('landing_table') }}"
+        description: One row per order event, as sent to the orders.events.v1 event hub.
+        config:
+          loaded_at_field: "{{ var('enqueued_time_column') }}"
+          freshness:
+            warn_after: {count: 1, period: hour}
+            error_after: {count: 6, period: hour}

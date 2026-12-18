@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (ignored by git). The runbook passes these with -var instead.
+name_suffix = "a1b2c3"
+location    = "uksouth"

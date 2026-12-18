@@ -26,6 +26,13 @@ jobs:
         run: |
           terraform init -backend=false
           terraform validate
+      - name: Format (Azure variant)
+        run: terraform fmt -check -recursive azure/terraform
+      - name: Validate Azure variant
+        working-directory: azure/terraform
+        run: |
+          terraform init -backend=false
+          terraform validate
 
   dbt:
     runs-on: ubuntu-latest
@@ -45,6 +52,24 @@ jobs:
           mkdir -p ~/.dbt && cp profiles.yml.example ~/.dbt/profiles.yml
           dbt parse
 
+  dbt-fabric:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: ODBC driver manager (pyodbc needs it to import)
+        run: sudo apt-get update && sudo apt-get install -y unixodbc
+      - run: pip install "dbt-fabric>=1.9"
+      - name: Parse the Azure variant's dbt project (no warehouse connection needed)
+        working-directory: azure/dbt
+        env:
+          FABRIC_SQL_ENDPOINT: ci_placeholder
+        run: |
+          mkdir -p ~/.dbt && cp profiles.yml.example ~/.dbt/profiles.yml
+          dbt parse
+
   python:
     runs-on: ubuntu-latest
     steps:
@@ -53,14 +78,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "ruff==0.17.7" "pytest>=8" "jsonschema>=4.20" "duckdb>=1.4" "dbt-duckdb>=1.9"
-      - run: ruff check scripts tests
-      - run: ruff format --check scripts tests
+      - run: ruff check scripts tests azure/scripts
+      - run: ruff format --check scripts tests azure/scripts
       - name: Unit tests (includes a dbt build on DuckDB against a fake Tableflow table)
         run: pytest -q tests
       - name: Sample generator dry run
         run: python scripts/produce_sample_events.py --dry-run --orders 5 > /dev/null
       - name: Expected counts for the real-account verify step
         run: python scripts/produce_sample_events.py --summary --orders 300
+      - name: Azure producer dry run (validates every event against the schema)
+        run: python azure/scripts/produce_to_event_hubs.py --dry-run --orders 5 > /dev/null
 
   security:
     runs-on: ubuntu-latest
@@ -70,5 +97,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "checkov==3.4.14"
-      - name: Checkov scan of Terraform (exceptions are explained in docs/adr/0006)
-        run: checkov -d terraform --framework terraform --compact --quiet
+      - name: Checkov scan of Terraform (exceptions are explained in docs/adr/0006 and 0009)
+        run: checkov -d terraform -d azure/terraform --framework terraform --compact --quiet

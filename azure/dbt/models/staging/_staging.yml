@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: stg_orders__events
+    description: Typed order events, one row per event_id after removing producer-retry duplicates.
+    columns:
+      - name: event_id
+        data_tests: [not_null, unique]
+      - name: event_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['CREATED', 'PAID', 'SHIPPED', 'CANCELLED']
+      - name: event_time
+        data_tests: [not_null]
+      - name: order_id
+        data_tests: [not_null]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: total_amount
+        data_tests: [not_null]

@@ -5,3 +5,7 @@ jsonschema>=4.20
 checkov==3.4.14
 duckdb>=1.4
 dbt-duckdb>=1.9
+dbt-fabric>=1.9
+confluent-kafka>=2.6
+azure-identity>=1.19
+pyodbc>=5.1
