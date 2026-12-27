@@ -21,6 +21,11 @@ jobs:
         run: |
           terraform init -backend=false
           terraform validate
+      - name: Validate trial-managed environment (Confluent-managed storage)
+        working-directory: terraform/environments/trial-managed
+        run: |
+          terraform init -backend=false
+          terraform validate
 
   dbt:
     runs-on: ubuntu-latest
@@ -47,10 +52,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "ruff==0.17.7" "pytest>=8" "jsonschema>=4.20"
+      - run: pip install "ruff==0.17.7" "pytest>=8" "jsonschema>=4.20" "duckdb>=1.4" "dbt-duckdb>=1.9"
       - run: ruff check scripts tests
       - run: ruff format --check scripts tests
-      - name: Unit tests
+      - name: Unit tests (includes a dbt build on DuckDB against a fake Tableflow table)
         run: pytest -q tests
       - name: Sample generator dry run
         run: python scripts/produce_sample_events.py --dry-run --orders 5 > /dev/null

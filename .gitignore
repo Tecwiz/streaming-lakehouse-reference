@@ -14,3 +14,5 @@ __pycache__/
 .DS_Store
 *.tfvars.json
 .trial/
+*.duckdb
+*.duckdb.wal

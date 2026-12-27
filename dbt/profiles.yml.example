@@ -14,3 +14,8 @@ streaming_lakehouse:
       database: LAKEHOUSE
       schema: dbt
       threads: 4
+    # Confluent-managed storage run (ADR 0009): dbt reads a local DuckDB snapshot of the Iceberg table.
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('LAKEHOUSE_DUCKDB_PATH', 'lakehouse.duckdb') }}"
+      threads: 4

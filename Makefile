@@ -18,6 +18,7 @@ fmt:
 
 validate:
 	cd terraform/environments/dev && terraform init -backend=false && terraform validate
+	cd terraform/environments/trial-managed && terraform init -backend=false && terraform validate
 
 dbt-parse:
 	cd dbt && dbt parse

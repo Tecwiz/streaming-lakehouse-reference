@@ -4,6 +4,8 @@ This runbook takes the pattern from a tested design to a proven deployment, on a
 
 Status: **untested**. Every command has been checked against the official documentation listed at the end, and every script it calls has unit tests, but the runbook itself has not yet been run end to end. The first run is the test.
 
+> **AWS accounts opened through AWS's new sign-up route cannot run Stages 4 and 5.** A policy AWS manages on those accounts refuses roles assumed from outside the account's organisation, which is how Tableflow and Snowflake reach the bucket. Use an account opened through "Sign up for AWS (advanced)", or activate advanced features (paid plan, cannot be undone). Without AWS, prove the streaming half with [runbook-managed-storage.md](runbook-managed-storage.md) instead. See [ADR 0009](adr/0009-prove-streaming-on-confluent-managed-storage.md).
+
 ## How it works
 
 - Each stage is one block. Paste the whole block into macOS Terminal and wait for it to finish before the next one.
@@ -109,7 +111,8 @@ snowc connection list | grep -q lakehouse-trial || snowc connection add --connec
 t "snowflake: key-pair connection works" snowc connection test -c lakehouse-trial
 t "snowflake: account and region" snowc sql -c lakehouse-trial -q "SELECT CURRENT_ACCOUNT(), CURRENT_REGION(), CURRENT_ROLE()"
 cd "$GW" && . .venv/bin/activate
-python -m lakehouse_gateway.snowflake_setup --config gateway.snowflake.yaml > "$TRIAL_HOME/gateway-setup.sql"   # roles, warehouse, sample data, masking policies, service user
+t "gateway: package importable (reinstalls if the folder moved)" sh -c 'python -c "import lakehouse_gateway" 2>/dev/null || pip install -q -e ".[dev,snowflake]"; python -c "import lakehouse_gateway; print(lakehouse_gateway.__file__)"'
+t "gateway: set-up SQL generated" sh -c 'python -m lakehouse_gateway.snowflake_setup --config gateway.snowflake.yaml > "$TRIAL_HOME/gateway-setup.sql" && test -s "$TRIAL_HOME/gateway-setup.sql" && wc -c < "$TRIAL_HOME/gateway-setup.sql"'   # roles, warehouse, sample data, masking policies, service user
 t "gateway: Snowflake set-up" snowc sql -c lakehouse-trial --enable-templating STANDARD -f "$TRIAL_HOME/gateway-setup.sql" -D "admin_user=$SNOWFLAKE_USER" -D "gateway_public_key=$(grep -v -- '-----' "$KEYS/gateway.pub" | tr -d '\n')"
 export GATEWAY_SNOWFLAKE_USER=GATEWAY_AGENT GATEWAY_SNOWFLAKE_PRIVATE_KEY_PATH="$KEYS/gateway.p8" GATEWAY_LIVE_SNOWFLAKE=1   # the gateway connects as its own service user
 t "gateway: live tests on Snowflake" pytest -v tests/live

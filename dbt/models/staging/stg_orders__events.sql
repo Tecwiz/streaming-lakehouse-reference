@@ -1,8 +1,8 @@
 {{
     config(
         unique_key='event_id',
-        incremental_strategy='merge',
-        cluster_by=['event_date']
+        incremental_strategy=('merge' if target.type == 'snowflake' else 'delete+insert'),
+        cluster_by=(['event_date'] if target.type == 'snowflake' else none)
     )
 }}
 
@@ -19,7 +19,7 @@ with source as (
 
     {% if is_incremental() %}
     where {{ var('kafka_timestamp_column') }} >= (
-        select dateadd(hour, -{{ var('lookback_hours') }}, max(kafka_timestamp)) from {{ this }}
+        select {{ hours_before(var('lookback_hours'), 'max(kafka_timestamp)') }} from {{ this }}
     )
     {% endif %}
 
@@ -30,12 +30,12 @@ typed as (
     select
         cast(event_id as varchar)                    as event_id,
         upper(cast(event_type as varchar))           as event_type,
-        to_timestamp_tz(event_time)                  as event_time,
+        {{ ts_tz('event_time') }}                    as event_time,
         cast(order_id as varchar)                    as order_id,
         cast(customer_id as varchar)                 as customer_id,
         lower(cast(customer_email as varchar))       as customer_email,
         upper(cast(currency as varchar))             as currency,
-        cast(total_amount as number(18, 2))          as total_amount,
+        {{ money('total_amount') }}                  as total_amount,
         cast(item_count as integer)                  as item_count,
         cast(channel as varchar)                     as channel,
         {{ var('kafka_partition_column') }}          as kafka_partition,
@@ -58,5 +58,5 @@ deduplicated as (
 
 select
     *,
-    to_date(event_time) as event_date
+    {{ day_of('event_time') }} as event_date
 from deduplicated

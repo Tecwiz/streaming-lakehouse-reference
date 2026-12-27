@@ -43,7 +43,7 @@ select
     lifecycle.paid_at,
     lifecycle.shipped_at,
     lifecycle.cancelled_at,
-    datediff(minute, lifecycle.paid_at, lifecycle.shipped_at) as minutes_paid_to_shipped,
+    {{ minutes_between('lifecycle.paid_at', 'lifecycle.shipped_at') }} as minutes_paid_to_shipped,
     lifecycle.event_count,
     latest.event_time                                     as last_event_at
 from latest

@@ -57,6 +57,9 @@ t() {
 # snowc ...: Snowflake CLI with this run's own config file, so other Snowflake connections are untouched.
 snowc() { snow --config-file "$TRIAL_HOME/snow-config.toml" "$@"; }
 
+# tfmanaged ...: Terraform in the trial-managed environment (Confluent-managed storage, no AWS).
+tfmanaged() { terraform -chdir="$REF/terraform/environments/trial-managed" "$@"; }
+
 # tfdev ...: Terraform in the dev environment folder.
 tfdev() { terraform -chdir="$REF/terraform/environments/dev" "$@"; }
 

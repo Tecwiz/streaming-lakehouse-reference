@@ -1,6 +1,9 @@
 {{
     config(
-        post_hook="alter table {{ this }} modify column customer_email set masking policy lakehouse.marts.mask_email"
+        post_hook=(
+            ["alter table {{ this }} modify column customer_email set masking policy lakehouse.marts.mask_email"]
+            if target.type == 'snowflake' else []
+        )
     )
 }}
 

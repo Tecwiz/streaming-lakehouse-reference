@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (ignored by git), or let the runbook write trial.auto.tfvars.json.
+confluent_environment_id = "env-xxxxxx"
+kafka_cluster_id         = "lkc-xxxxxx"
