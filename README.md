@@ -143,7 +143,7 @@ Every push runs these in GitHub Actions, and `make check` runs them locally (`pi
 | `dbt parse` | dbt project structure, references and tests, with no warehouse connection |
 | ruff and pytest | Python lint and unit tests, including a dbt build on DuckDB against a fake Tableflow table, and the Azure producer and verify scripts |
 | `dbt parse` (Fabric) | The Azure variant's dbt project, with dbt-fabric and no warehouse connection |
-| schema-guard | On pull requests: fails a change to `schemas/order_event.schema.json` that breaks `FULL` compatibility (ADR 0013) |
+| schema-guard | On pull requests: fails a change to `schemas/order_event.schema.json` that breaks `FULL` compatibility, and lists the Azure dbt models it affects (ADR 0013) |
 
 None of these deploy anything.
 

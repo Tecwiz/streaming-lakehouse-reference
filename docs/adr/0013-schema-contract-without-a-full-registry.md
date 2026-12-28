@@ -20,7 +20,7 @@ Event Hubs has its own Schema Registry, but it is not in the path Eventstream re
 ## Consequences
 
 - The contract lives in the repository, not in a registry, so it only protects producers that use this schema file. A producer outside the repository could still send anything to the event hub. A registry in the send path would close that gap.
-- The dbt impact part of schema-change-guard is switched off for now: v0.1.0 stops on dbt models that newer sqlglot releases cannot tokenise. A fix is ready for v0.1.1; then `.schema-guard.yml` gets `dbt_project: azure/dbt`.
+- The dbt impact part of schema-change-guard was off at first, because v0.1.0 stopped on dbt models that newer sqlglot releases cannot tokenise. v0.2.1 fixes that, so `.schema-guard.yml` now points at `azure/dbt` and the pull request report lists the staging and mart models a breaking change affects. It scans one dbt project, so the Snowflake models in `dbt/` are not listed; on the AWS path, Schema Registry already refuses the change.
 - Stage 0 of the runbook proves the guard passes an unchanged schema and fails a breaking one, without any account.
 
 ## Pages checked (December 2026)

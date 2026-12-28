@@ -56,7 +56,7 @@ HOMEBREW_ACCEPT_EULA=Y brew install msodbcsql18                                #
 t "tool versions" sh -c 'az version --query "\"azure-cli\"" -o tsv; terraform version | head -1; python3.12 --version'
 t "ODBC Driver 18 is registered" odbcinst -q -d -n "ODBC Driver 18 for SQL Server"
 cd "$REF" && { [ -d .venv-azure ] || python3.12 -m venv .venv-azure; } && venv_on   # Python environment for this run
-t "install Python packages" pip install -q "ruff==0.17.7" "pytest>=8" "jsonschema>=4.20" "checkov==3.4.14" "dbt-fabric>=1.9" "confluent-kafka>=2.6" "azure-identity>=1.19" "pyodbc>=5.1" "schema-change-guard @ git+https://github.com/Tecwiz/schema-change-guard@v0.1.0"
+t "install Python packages" pip install -q "ruff==0.17.7" "pytest>=8" "jsonschema>=4.20" "checkov==3.4.14" "dbt-fabric>=1.9" "confluent-kafka>=2.6" "azure-identity>=1.19" "pyodbc>=5.1" "schema-change-guard @ git+https://github.com/Tecwiz/schema-change-guard@v0.2.1"
 t "ruff" ruff check scripts tests azure/scripts
 t "ruff format" ruff format --check scripts tests azure/scripts
 t "unit tests" pytest -q tests

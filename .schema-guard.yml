@@ -1,7 +1,8 @@
 # Checked on every pull request by .github/workflows/schema-guard.yml (ADR 0013).
 mode: FULL
-# The dbt impact scan is off until schema-change-guard v0.1.1, which handles models that sqlglot
-# cannot tokenise. Then add: dbt_project: azure/dbt
+# The report also lists the Azure variant's dbt models that a breaking change affects.
+dbt_project: azure/dbt
 schemas:
   - path: schemas/order_event.schema.json
     format: json
+    dbt_source: landing.orders_events
