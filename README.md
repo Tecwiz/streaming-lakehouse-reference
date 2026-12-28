@@ -58,6 +58,7 @@ Detailed decisions are in [docs/adr](docs/adr):
 7. [Key-pair authentication for Snowflake CLI, dbt and the verify script](docs/adr/0007-key-pair-authentication-for-tools.md)
 8. [Prove the pattern in a throwaway trial with scripted checks](docs/adr/0008-prove-the-pattern-in-a-throwaway-trial.md)
 9. [Prove the streaming half on Confluent-managed storage, read with DuckDB](docs/adr/0009-prove-streaming-on-confluent-managed-storage.md)
+10. [Prove the Snowflake half with a stand-in loader when Confluent is not available](docs/adr/0010-stand-in-loader-for-the-snowflake-half.md)
 
 ## Repository layout
 
@@ -71,12 +72,14 @@ Detailed decisions are in [docs/adr](docs/adr):
 | `dbt/` | Sources with freshness checks, incremental staging that de-duplicates on key and offset, dimensional marts, tests. Runs on Snowflake or DuckDB |
 | `scripts/produce_sample_events.py` | Generates realistic sample order events for a test topic, and the counts they should produce |
 | `scripts/verify_snowflake.py` | Checks a live deployment against those counts and the governance rules |
+| `scripts/load_landing_standin.py` | Stand-in for Tableflow when no Confluent account is available: loads the sample events as the only writer to landing |
 | `scripts/verify_duckdb.py` | Reads the Tableflow table through its Iceberg REST catalog with DuckDB and checks the dbt results |
 | `scripts/snowflake_trust_tfvars.py` | Passes Snowflake's IAM user and external IDs to the second Terraform apply |
 | `tests/` | Unit tests for the generator (including validation against the registered schema) and the real-account scripts |
 | `docs/runbooks` | Set-up order, suspended-table recovery, teardown |
 | `docs/runbook-real-account.md` | Step-by-step run on trial accounts from a Mac, with logging and teardown |
 | `docs/runbook-managed-storage.md` | The streaming half without AWS: Confluent-managed storage, DuckDB and dbt |
+| `docs/runbook-snowflake-standin.md` | The Snowflake half without Confluent or AWS: roles, read-only landing, dbt, masking and verify |
 | `.kiro/steering`, `CLAUDE.md` | Rules used when building this with agentic AI tools |
 
 ## Getting started
@@ -112,6 +115,7 @@ None of these deploy anything.
 |---|---|
 | Terraform, dbt project, sample generator, verify and trust scripts | Tested offline in CI |
 | Snowflake trial account: key-pair sign-in and the companion agent gateway | **Passed** 27 December 2026 ([lakehouse-agent-gateway](https://github.com/Tecwiz/lakehouse-agent-gateway): 13 of 13 live tests, 7 of 7 evaluation questions) |
+| Snowflake half of the pattern (roles, read-only landing, dbt build and incremental run, masking, 11 verify checks) with a stand-in loader instead of Tableflow | **Untested.** Runbook ready: [docs/runbook-snowflake-standin.md](docs/runbook-snowflake-standin.md) ([ADR 0010](docs/adr/0010-stand-in-loader-for-the-snowflake-half.md)) |
 | Kafka, Tableflow and Iceberg on Confluent-managed storage, read with DuckDB, dbt build and verify | **Untested.** Runbook ready: [docs/runbook-managed-storage.md](docs/runbook-managed-storage.md) |
 | Your own S3 bucket, KMS, Glue, IAM trust and Snowflake reading the streaming table | **Untested.** AWS accounts opened through AWS's new sign-up route refuse outside roles, so this needs advanced features (paid plan) ([ADR 0009](docs/adr/0009-prove-streaming-on-confluent-managed-storage.md)) |
 

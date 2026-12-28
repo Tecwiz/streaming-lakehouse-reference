@@ -150,3 +150,34 @@ def test_unexpected_database_errors_fail_the_check():
     results = verify.run_checks(verify.build_checks(EXPECTED), broken)
     # Only the three checks that expect a refusal pass; every other check fails.
     assert sum(passed for _, passed, _ in results) == 3
+
+
+# Stand-in loader (ADR 0010)
+
+loader = load("load_landing_standin")
+
+
+def test_standin_rows_carry_payload_and_kafka_metadata():
+    events = loader.generator.build_events(5, 0.0, 3)
+    from datetime import UTC, datetime
+
+    rows = loader.build_rows(events, 100, datetime(2026, 12, 28, 10, 0, tzinfo=UTC))
+    assert len(rows) == len(events)
+    assert all(len(r) == len(loader.COLUMNS) for r in rows)
+    assert [r[-2] for r in rows] == list(range(100, 100 + len(events)))  # consecutive offsets
+    assert {r[-3] for r in rows} == {0}  # one partition
+    assert rows[0][0] == events[0]["event_id"] and rows[0][-1].startswith("2026-12-28T10:00:00")
+
+
+def test_standin_insert_names_every_column_and_quotes_the_metadata_columns():
+    sql = loader.insert_sql()
+    assert sql.startswith("INSERT INTO LAKEHOUSE.LANDING.ORDERS_EVENTS_V1 (")
+    assert '"$$partition", "$$offset", "$$timestamp"' in sql
+    assert sql.count("%s") == len(loader.COLUMNS)
+
+
+def test_standin_loads_the_same_events_as_the_producer():
+    producer = load("produce_sample_events")
+    assert [e["event_id"] for e in loader.generator.build_events(30, 0.02, 42)] == [
+        e["event_id"] for e in producer.build_events(30, 0.02, 42)
+    ]
