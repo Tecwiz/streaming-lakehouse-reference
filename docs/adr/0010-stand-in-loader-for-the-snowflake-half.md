@@ -1,6 +1,6 @@
 # ADR 0010: Prove the Snowflake half with a stand-in loader when Confluent is not available
 
-Status: Accepted (offline tests pass; live run pending)
+Status: Accepted. Live run passed on 28 December 2026: dbt 19 of 19 on a full and an incremental build, verify 11 of 11, including masked email for the reader and refused writes to landing by the transformer and the landing schema's owner.
 
 ## Context
 

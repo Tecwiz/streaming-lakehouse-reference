@@ -4,7 +4,7 @@ This runbook proves everything after landing on a Snowflake trial account: the t
 
 It continues [runbook-real-account.md](runbook-real-account.md): Stages 0 to 2 there (tools, Snowflake sign-up and key, gateway live tests) come first.
 
-Status: **untested**. The loader and verify logic have unit tests and the dbt models build on DuckDB in CI, but this runbook has not yet been run against Snowflake.
+Status: **passed** on 28 December 2026 on a Snowflake trial account (Enterprise, AWS eu-west-2): roles, stand-in landing table, grants and masking policy, load of 893 events, dbt build (19 of 19) and an incremental second build (19 of 19), and the verify script (11 of 11).
 
 ## How it works
 

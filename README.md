@@ -115,7 +115,7 @@ None of these deploy anything.
 |---|---|
 | Terraform, dbt project, sample generator, verify and trust scripts | Tested offline in CI |
 | Snowflake trial account: key-pair sign-in and the companion agent gateway | **Passed** 27 December 2026 ([lakehouse-agent-gateway](https://github.com/Tecwiz/lakehouse-agent-gateway): 13 of 13 live tests, 7 of 7 evaluation questions) |
-| Snowflake half of the pattern (roles, read-only landing, dbt build and incremental run, masking, 11 verify checks) with a stand-in loader instead of Tableflow | **Untested.** Runbook ready: [docs/runbook-snowflake-standin.md](docs/runbook-snowflake-standin.md) ([ADR 0010](docs/adr/0010-stand-in-loader-for-the-snowflake-half.md)) |
+| Snowflake half of the pattern (roles, read-only landing, dbt build and incremental run, masking, 11 verify checks) with a stand-in loader instead of Tableflow | **Passed** 28 December 2026 on a Snowflake trial account (Enterprise, AWS eu-west-2): dbt 19 of 19 on both runs, verify 11 of 11 ([runbook](docs/runbook-snowflake-standin.md), [ADR 0010](docs/adr/0010-stand-in-loader-for-the-snowflake-half.md)) |
 | Kafka, Tableflow and Iceberg on Confluent-managed storage, read with DuckDB, dbt build and verify | **Untested.** Runbook ready: [docs/runbook-managed-storage.md](docs/runbook-managed-storage.md) |
 | Your own S3 bucket, KMS, Glue, IAM trust and Snowflake reading the streaming table | **Untested.** AWS accounts opened through AWS's new sign-up route refuse outside roles, so this needs advanced features (paid plan) ([ADR 0009](docs/adr/0009-prove-streaming-on-confluent-managed-storage.md)) |
 
